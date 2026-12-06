@@ -1,0 +1,7 @@
+# The unencrypted demo. It must NEVER be pushed to GitHub.
+src/
+
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
