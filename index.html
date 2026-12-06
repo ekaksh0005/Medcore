@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Sign in · MediCore</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#111418;color:#1b1f24;display:grid;place-items:center;min-height:100vh;padding:16px}
+form{width:100%;max-width:380px;background:#fff;border-radius:14px;padding:32px 28px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.line{display:flex;gap:6px;margin-bottom:22px}.line i{height:6px;flex:1;border-radius:3px}
+h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}p.sub{margin:0 0 22px;color:#5b6470;font-size:15px}
+label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
+input{width:100%;font:inherit;padding:11px 12px;border:1.5px solid #c9ced6;border-radius:8px}
+input:focus{outline:none;border-color:#1f6feb;box-shadow:0 0 0 3px rgba(31,111,235,.2)}
+button{margin-top:22px;width:100%;font:inherit;font-weight:700;padding:12px;border:0;border-radius:8px;background:#1b1f24;color:#fff;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}.msg{margin:14px 0 0;padding:10px 12px;border-radius:8px;background:#fdecea;color:#8a1c12;font-size:14px}
+</style>
+</head>
+<body>
+<form id="f" autocomplete="on">
+<div class="line" aria-hidden="true"><i style="background:#d7263d"></i><i style="background:#1f6feb"></i><i style="background:#f2a541"></i><i style="background:#2a9d5c"></i></div>
+<h1>MediCore</h1><p class="sub">Private demo. Sign in to continue.</p>
+<label for="u">Username</label><input id="u" autocomplete="username" required autofocus>
+<label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
+<p class="msg" id="m" role="alert" hidden></p>
+<button id="b" type="submit">Sign in</button>
+</form>
+<script>
+(function () {
+  var META = {"v":1,"file":"site.24bd1f5a.enc","build":"24bd1f5a","salt":"F71FSOfRQ2nzxZFnZlZ9cA==","iv":"82+djOPSK7OHHSAA","iterations":600000};
+  var KEY_NAME = 'mc_key';
+  function b64(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); }
+  function unb64(s) { var t = atob(s), a = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) a[i] = t.charCodeAt(i); return a; }
+  function show(text) { var m = document.getElementById('m'); m.textContent = text; m.hidden = !text; }
+
+  async function deriveKey(user, pass) {
+    var material = new TextEncoder().encode(user.trim() + '\u0000' + pass);
+    var base = await crypto.subtle.importKey('raw', material, 'PBKDF2', false, ['deriveBits']);
+    return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(META.salt), iterations: META.iterations }, base, 256);
+  }
+  async function openSite(rawKey) {
+    var key = await crypto.subtle.importKey('raw', rawKey, 'AES-GCM', false, ['decrypt']);
+    var res = await fetch(META.file + '?v=' + META.build, { cache: 'no-store' });
+    if (!res.ok) throw new Error('missing');
+    var plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(META.iv) }, key, await res.arrayBuffer());
+    var html = await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  }
+
+  // Already signed in in this tab?
+  var saved = null; try { saved = sessionStorage.getItem(KEY_NAME); } catch (e) {}
+  if (saved) openSite(unb64(saved)).catch(function () { try { sessionStorage.removeItem(KEY_NAME); } catch (e) {} });
+
+  document.getElementById('f').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var btn = document.getElementById('b'); btn.disabled = true; btn.textContent = 'Checking…'; show('');
+    try {
+      if (!window.crypto || !crypto.subtle || !window.DecompressionStream) throw new Error('browser');
+      var raw = await deriveKey(document.getElementById('u').value, document.getElementById('p').value);
+      try { sessionStorage.setItem(KEY_NAME, b64(raw)); } catch (e2) {}
+      await openSite(raw);
+    } catch (err) {
+      try { sessionStorage.removeItem(KEY_NAME); } catch (e3) {}
+      show(err && err.message === 'browser' ? 'This browser is too old. Use a current Chrome, Edge, Safari or Firefox.'
+        : err && err.message === 'missing' ? 'The site files are missing. Run build.js again and push the docs folder.'
+        : 'Wrong username or password.');
+      btn.disabled = false; btn.textContent = 'Sign in';
+    }
+  });
+})();
+</script>
+</body>
+</html>
